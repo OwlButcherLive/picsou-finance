@@ -3157,6 +3157,9 @@
     },
     "syncSchedule": {
       "title": "Daily bank sync",
+      "enabledLabel": "Enable daily bank sync",
+      "enabledHint": "When off, Picsou no longer runs the scheduled daily sync; manual syncs still work. Balance snapshots still follow the first time below.",
+      "enabledSaved": "Daily bank sync setting saved",
       "description": "One to four sync times a day, in the {{timezone}} time zone. Changes apply without a restart.",
       "timeLabel": "Sync time {{index}}",
       "addTime": "Add a time",

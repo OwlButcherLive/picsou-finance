@@ -373,6 +373,7 @@ struct TelemetrySettings {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SyncScheduleSettings {
+    enabled: bool,
     times: Vec<String>,
     timezone: String,
 }
@@ -421,6 +422,11 @@ pub async fn get_settings(
     .iter()
     .map(|t| t.format("%H:%M").to_string())
     .collect();
+    let sync_enabled = catch_up::sync_enabled_or_default(
+        settings::read(&state, catch_up::DAILY_SYNC_ENABLED_KEY)
+            .await?
+            .as_deref(),
+    );
     Ok(axum::Json(SettingsResponse {
         security: SecuritySettings {
             allowed_origins: origins,
@@ -446,6 +452,7 @@ pub async fn get_settings(
             consent: super::telemetry::consent(&state).await?.as_str(),
         },
         sync_schedule: SyncScheduleSettings {
+            enabled: sync_enabled,
             times: sync_times,
             timezone: state.clock.zone().name().to_owned(),
         },
@@ -551,6 +558,32 @@ pub async fn update_sync_schedule(
     let value = catch_up::format_sync_times(&times);
     settings::upsert(&state.db, catch_up::DAILY_SYNC_TIMES_KEY, &value).await?;
     tracing::info!("admin.sync_schedule.updated times={value}");
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SyncEnabledRequest {
+    enabled: Option<bool>,
+}
+
+impl Validate for SyncEnabledRequest {
+    fn validate(&self, e: &mut Errors) {
+        e.not_null("enabled", self.enabled.as_ref());
+    }
+}
+
+pub async fn update_sync_enabled(
+    State(state): State<AppState>,
+    Json(req): Json<SyncEnabledRequest>,
+) -> AppResult<StatusCode> {
+    let enabled = req.enabled.unwrap_or(false);
+    settings::upsert(
+        &state.db,
+        catch_up::DAILY_SYNC_ENABLED_KEY,
+        if enabled { "true" } else { "false" },
+    )
+    .await?;
+    tracing::info!("admin.sync_schedule.enabled updated enabled={enabled}");
     Ok(StatusCode::NO_CONTENT)
 }
 

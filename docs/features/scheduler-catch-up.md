@@ -18,7 +18,9 @@ monthly property valuation, weekly security profiles, weekly dividend history). 
 keeps its own hourly fixed delay.
 
 Every minute (first tick one minute after startup), it reads `scheduler.daily-sync-times` from
-`app_setting` (default `08:00`, so admin changes apply without a restart) and, for each job in that
+`app_setting` (default `08:00`, so admin changes apply without a restart) and
+`scheduler.daily-sync-enabled` (default on; off skips the bank sync while keeping balance
+snapshots and manual syncs), and, for each job in that
 order:
 
 1. Read its last run from `app_setting` (`scheduler.last-run.<job>`, an ISO instant).
@@ -26,6 +28,11 @@ order:
    `daily-bank-sync`, that is the earliest of the configured times.
 3. If that slot is already past, run the job and store the time it finished as its last run, even
    when it failed. A last run in the future (clock set back) is reset to now.
+
+A disabled daily bank sync records the slot it skipped, so turning it back on waits for the next
+configured time instead of catching up every slot missed while it was off. Balance snapshots are
+not part of that toggle: they still run five minutes after the first configured time, and the
+manual sync from the UI never goes through this setting.
 
 ### Key files
 

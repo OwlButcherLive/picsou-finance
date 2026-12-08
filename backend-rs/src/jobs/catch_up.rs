@@ -38,9 +38,27 @@ pub const WEEKLY_SECURITY_PROFILES: &str = "weekly-security-profiles";
 pub const WEEKLY_DIVIDEND_HISTORY: &str = "weekly-dividend-history";
 
 pub const DAILY_SYNC_TIMES_KEY: &str = "scheduler.daily-sync-times";
+pub const DAILY_SYNC_ENABLED_KEY: &str = "scheduler.daily-sync-enabled";
 const DAILY_SYNC_COUNT_KEY: &str = "scheduler.daily-sync-count";
 /// Banks commonly allow four unattended PSD2 accesses a day per account.
 pub const MAX_DAILY_SYNCS: usize = 4;
+
+/// The daily bank sync is enabled unless the setting is explicitly false. An unset or unreadable
+/// value keeps the historical default, so an instance upgraded from an older version keeps
+/// syncing.
+pub fn sync_enabled_or_default(raw: Option<&str>) -> bool {
+    let Some(raw) = raw else {
+        return true;
+    };
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "false" | "0" | "no" | "off" => false,
+        "" | "true" | "1" | "yes" | "on" => true,
+        value => {
+            tracing::warn!("Unreadable {DAILY_SYNC_ENABLED_KEY} {value:?} -- assuming enabled");
+            true
+        }
+    }
+}
 
 /// Parses a strict `HH:MM` time, `00:00` to `23:59`.
 pub fn parse_hhmm(raw: &str) -> Option<NaiveTime> {
@@ -366,6 +384,11 @@ impl CatchUpScheduler {
             .load(DAILY_SYNC_TIMES_KEY)
             .await
             .map(|raw| sync_times_or_default(raw.as_deref()));
+        let daily_enabled = self
+            .store
+            .load(DAILY_SYNC_ENABLED_KEY)
+            .await
+            .map(|raw| sync_enabled_or_default(raw.as_deref()));
         for job in JOBS {
             let now = self.clock.now();
             let mut last = match self.last_run(job.name, now).await {
@@ -400,6 +423,27 @@ impl CatchUpScheduler {
                 _ => job.schedule.next_after(last, zone),
             };
             if next <= now {
+                if job.name == DAILY_BANK_SYNC {
+                    match &daily_enabled {
+                        Ok(true) => {}
+                        Ok(false) => {
+                            tracing::info!(
+                                "Daily bank sync disabled -- skipping its {} slot",
+                                next.with_timezone(&zone)
+                            );
+                            // Record the skipped slot so re-enabling the setting does not
+                            // immediately catch up every slot missed while it was off.
+                            self.record(job.name, now).await;
+                            continue;
+                        }
+                        Err(e) => {
+                            tracing::error!(
+                                "Could not read {DAILY_SYNC_ENABLED_KEY} -- skipping {DAILY_BANK_SYNC} at the next tick: {e}"
+                            );
+                            continue;
+                        }
+                    }
+                }
                 tracing::info!(
                     "Running {} (slot {}, last run {last})",
                     job.name,
@@ -927,6 +971,46 @@ mod tests {
 
         assert_eq!(*runner.nested_result.lock().unwrap(), Some(false));
         assert_eq!(*runner.count.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn the_daily_sync_is_enabled_unless_explicitly_disabled() {
+        assert!(sync_enabled_or_default(None));
+        assert!(sync_enabled_or_default(Some("true")));
+        assert!(sync_enabled_or_default(Some(" on ")));
+        assert!(sync_enabled_or_default(Some("unreadable")));
+        assert!(!sync_enabled_or_default(Some("false")));
+        assert!(!sync_enabled_or_default(Some("0")));
+        assert!(!sync_enabled_or_default(Some("off")));
+    }
+
+    #[tokio::test]
+    async fn a_disabled_daily_sync_skips_its_slot_without_catching_up() {
+        let store = Arc::new(MemStore::new());
+        let runner = Arc::new(RecordingRunner::new());
+        store.set(DAILY_SYNC_ENABLED_KEY, "false");
+        set_last(&store, DAILY_BANK_SYNC, "2026-11-14T08:00:30");
+        set_last(&store, DAILY_SNAPSHOTS, "2026-11-14T08:05:30");
+        let (clock, scheduler) = make("2026-11-15T08:00:00", store.clone(), runner.clone());
+
+        scheduler.tick(None).await;
+        assert_eq!(runner.count(DAILY_BANK_SYNC), 0);
+        assert_eq!(runner.count(DAILY_SNAPSHOTS), 0);
+
+        clock.set(paris("2026-11-15T08:05:00"));
+        scheduler.tick(None).await;
+        assert_eq!(runner.count(DAILY_BANK_SYNC), 0);
+        assert_eq!(runner.count(DAILY_SNAPSHOTS), 1);
+
+        // Re-enabling does not replay the slot skipped while the setting was off.
+        store.set(DAILY_SYNC_ENABLED_KEY, "true");
+        clock.set(paris("2026-11-15T08:06:00"));
+        scheduler.tick(None).await;
+        assert_eq!(runner.count(DAILY_BANK_SYNC), 0);
+
+        clock.set(paris("2026-11-16T08:00:00"));
+        scheduler.tick(None).await;
+        assert_eq!(runner.count(DAILY_BANK_SYNC), 1);
     }
 
     #[tokio::test]

@@ -231,6 +231,10 @@ pub fn register(routes: &mut Routes) {
             "/api/admin/settings/sync-schedule",
             settings::update_sync_schedule,
         )
+        .put(
+            "/api/admin/settings/sync-schedule/enabled",
+            settings::update_sync_enabled,
+        )
         .put("/api/admin/settings/telemetry", settings::update_telemetry)
         .post(
             "/api/admin/settings/cors/reload-from-env",

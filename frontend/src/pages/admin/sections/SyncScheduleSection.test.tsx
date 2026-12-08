@@ -7,16 +7,19 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
-const api = vi.hoisted(() => ({ updateSyncSchedule: vi.fn() }))
+const api = vi.hoisted(() => ({
+  updateSyncSchedule: vi.fn(),
+  updateSyncEnabled: vi.fn(),
+}))
 vi.mock('@/features/admin/api', () => ({ adminApi: api }))
 
 const { SyncScheduleSection } = await import('./SyncScheduleSection')
 
-function renderSection(times: string[]) {
+function renderSection(times: string[], enabled = true) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <SyncScheduleSection settings={{ times, timezone: 'Europe/Paris' }} />
+      <SyncScheduleSection settings={{ enabled, times, timezone: 'Europe/Paris' }} />
     </QueryClientProvider>,
   )
 }
@@ -27,6 +30,13 @@ describe('SyncScheduleSection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     api.updateSyncSchedule.mockResolvedValue(undefined)
+    api.updateSyncEnabled.mockResolvedValue(undefined)
+  })
+
+  it('toggles the daily bank sync independently from its times', async () => {
+    renderSection(['08:00'], true)
+    fireEvent.click(screen.getByRole('switch'))
+    await waitFor(() => expect(api.updateSyncEnabled).toHaveBeenCalledWith(false))
   })
 
   it('shows the saved time with Save disabled and no remove button', () => {

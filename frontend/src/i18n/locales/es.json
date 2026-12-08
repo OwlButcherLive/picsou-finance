@@ -2813,6 +2813,9 @@
     },
     "syncSchedule": {
       "title": "Sincronización bancaria diaria",
+      "enabledLabel": "Activar la sincronización bancaria diaria",
+      "enabledHint": "Si está desactivada, Picsou deja de ejecutar la sincronización diaria programada; las sincronizaciones manuales siguen disponibles. Los saldos se siguen registrando con la primera hora de abajo.",
+      "enabledSaved": "Ajuste de sincronización guardado",
       "description": "De una a cuatro horas de sincronización al día, en la zona horaria {{timezone}}. Los cambios se aplican sin reiniciar.",
       "timeLabel": "Hora {{index}}",
       "addTime": "Añadir una hora",

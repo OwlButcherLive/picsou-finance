@@ -2813,6 +2813,9 @@
     },
     "syncSchedule": {
       "title": "Tägliche Banksynchronisation",
+      "enabledLabel": "Tägliche Banksynchronisation aktivieren",
+      "enabledHint": "Wenn deaktiviert, führt Picsou die geplante tägliche Synchronisation nicht mehr aus; manuelle Synchronisationen bleiben möglich. Kontostandserfassungen folgen weiterhin der ersten Uhrzeit unten.",
+      "enabledSaved": "Einstellung der Banksynchronisation gespeichert",
       "description": "Ein bis vier Synchronisationszeiten pro Tag, in der Zeitzone {{timezone}}. Änderungen gelten ohne Neustart.",
       "timeLabel": "Uhrzeit {{index}}",
       "addTime": "Uhrzeit hinzufügen",

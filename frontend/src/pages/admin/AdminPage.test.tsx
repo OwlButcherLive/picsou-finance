@@ -47,7 +47,7 @@ describe('AdminPage back control', () => {
         enableBanking: {},
         ai: {},
         telemetry: {},
-        syncSchedule: {},
+        syncSchedule: { enabled: true, times: [], timezone: 'Europe/Paris' },
       },
       isLoading: false,
       isError: false,

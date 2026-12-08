@@ -1931,9 +1931,10 @@ handlers.set(key('GET', '/admin/settings'), () => ({
   integrations: {},
   ai: { provider: 'none', model: '', baseUrl: '', apiKeyPresent: false, maxConcurrency: 4 },
   telemetry: { available: false, consent: 'UNSET' },
-  syncSchedule: { times: ['08:00'], timezone: 'Europe/Paris' },
+  syncSchedule: { enabled: true, times: ['08:00'], timezone: 'Europe/Paris' },
 }))
 handlers.set(key('PUT', '/admin/settings/sync-schedule'), () => ({}))
+handlers.set(key('PUT', '/admin/settings/sync-schedule/enabled'), () => ({}))
 handlers.set(key('PUT', '/admin/settings/telemetry'), () => ({}))
 // Demo never reports anything, whatever the toggle says.
 handlers.set(key('GET', '/telemetry/config'), () => ({

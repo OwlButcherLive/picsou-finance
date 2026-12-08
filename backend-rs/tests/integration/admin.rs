@@ -1515,7 +1515,7 @@ async fn reads_validates_and_updates_the_daily_sync_schedule() {
     let initial = admin.get("/api/admin/settings").send().await.json();
     assert_eq!(
         initial["syncSchedule"],
-        json!({"times": ["08:00"], "timezone": app.state.clock.zone().name()})
+        json!({"enabled": true, "times": ["08:00"], "timezone": app.state.clock.zone().name()})
     );
 
     for (case, body) in [
@@ -1557,6 +1557,47 @@ async fn reads_validates_and_updates_the_daily_sync_schedule() {
     assert_eq!(
         admin.get("/api/admin/settings").send().await.json()["syncSchedule"]["times"],
         json!(["00:00", "12:00", "23:59"])
+    );
+}
+
+#[tokio::test]
+async fn toggles_the_daily_bank_sync() {
+    let app = TestApp::with_admin().await;
+    let admin = app.login_admin().await;
+
+    let missing = admin
+        .put("/api/admin/settings/sync-schedule/enabled")
+        .json(&json!({}))
+        .send()
+        .await;
+    assert_eq!(missing.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(missing.json()["errors"]["enabled"].is_string());
+
+    let disabled = admin
+        .put("/api/admin/settings/sync-schedule/enabled")
+        .json(&json!({"enabled": false}))
+        .send()
+        .await;
+    assert_eq!(
+        disabled.status,
+        StatusCode::NO_CONTENT,
+        "{}",
+        disabled.text()
+    );
+    assert_eq!(
+        admin.get("/api/admin/settings").send().await.json()["syncSchedule"]["enabled"],
+        json!(false)
+    );
+
+    let enabled = admin
+        .put("/api/admin/settings/sync-schedule/enabled")
+        .json(&json!({"enabled": true}))
+        .send()
+        .await;
+    assert_eq!(enabled.status, StatusCode::NO_CONTENT, "{}", enabled.text());
+    assert_eq!(
+        admin.get("/api/admin/settings").send().await.json()["syncSchedule"]["enabled"],
+        json!(true)
     );
 }
 

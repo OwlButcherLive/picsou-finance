@@ -3157,6 +3157,9 @@
     },
     "syncSchedule": {
       "title": "Synchronisation bancaire quotidienne",
+      "enabledLabel": "Activer la synchronisation bancaire quotidienne",
+      "enabledHint": "Désactivée, Picsou ne lance plus la synchronisation quotidienne ; les synchronisations manuelles restent disponibles. Les relevés de soldes suivent toujours le premier horaire ci-dessous.",
+      "enabledSaved": "Réglage de synchronisation enregistré",
       "description": "De un à quatre horaires par jour, dans le fuseau {{timezone}}. Les changements s'appliquent sans redémarrage.",
       "timeLabel": "Horaire {{index}}",
       "addTime": "Ajouter un horaire",

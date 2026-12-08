@@ -12,8 +12,10 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { extractErrorMessage } from '@/lib/errors'
-import { useUpdateSyncSchedule } from '@/features/admin/hooks'
+import { useUpdateSyncEnabled, useUpdateSyncSchedule } from '@/features/admin/hooks'
 import type { AdminSyncScheduleSettings } from '@/features/admin/api'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 
 const MAX_TIMES = 4
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -24,6 +26,7 @@ const canonical = (times: string[]) => [...times].sort().join(',')
 export function SyncScheduleSection({ settings }: { settings: AdminSyncScheduleSettings }) {
   const { t } = useTranslation()
   const update = useUpdateSyncSchedule()
+  const updateEnabled = useUpdateSyncEnabled()
   const [times, setTimes] = useState(settings.times)
 
   const invalid = times.some(time => !TIME_RE.test(time)) || new Set(times).size !== times.length
@@ -47,6 +50,32 @@ export function SyncScheduleSection({ settings }: { settings: AdminSyncScheduleS
         </CardDescription>
       </CardHeader>
       <CardContent>
+        <div className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-border/60 p-4">
+          <div className="space-y-1">
+            <Label htmlFor="admin-daily-sync-enabled" className="text-sm font-medium">
+              {t('admin.syncSchedule.enabledLabel')}
+            </Label>
+            <p className="text-sm text-muted-foreground">
+              {t('admin.syncSchedule.enabledHint')}
+            </p>
+          </div>
+          <Switch
+            id="admin-daily-sync-enabled"
+            checked={settings.enabled}
+            disabled={updateEnabled.isPending}
+            onCheckedChange={enabled =>
+              updateEnabled.mutate(enabled, {
+                onSuccess: () => toast.success(t('admin.syncSchedule.enabledSaved')),
+              })
+            }
+          />
+        </div>
+        {updateEnabled.error && (
+          <p role="alert" className="mb-4 text-sm text-destructive">
+            {extractErrorMessage(updateEnabled.error)}
+          </p>
+        )}
+
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           <div className="flex flex-wrap items-center gap-2">
             {times.map((time, index) => (

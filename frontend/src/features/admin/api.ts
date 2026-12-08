@@ -58,6 +58,7 @@ export interface AiModelsResult {
 }
 
 export interface AdminSyncScheduleSettings {
+  enabled: boolean
   times: string[]
   timezone: string
 }
@@ -80,6 +81,9 @@ export const adminApi = {
 
   updateSyncSchedule: (times: string[]) =>
     api.put<void>('/admin/settings/sync-schedule', { times }).then(r => r.data),
+
+  updateSyncEnabled: (enabled: boolean) =>
+    api.put<void>('/admin/settings/sync-schedule/enabled', { enabled }).then(r => r.data),
 
   updateEnableBanking: (body: AdminEnableBankingCredentials) =>
     api.put<void>('/admin/settings/enablebanking', body).then(r => r.data),
