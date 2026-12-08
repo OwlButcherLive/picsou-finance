@@ -1,6 +1,6 @@
 # Feature: Admin Page (instance settings)
 
-> Last updated: 2026-11-30 (preserve unsaved edits across `adminKeys.settings()` refetches)
+> Last updated: 2026-12-08 (BoursoBank network proxy card)
 
 ## Context
 
@@ -39,6 +39,13 @@ The `GET /settings` endpoint returns one `AdminSettingsResponse` containing the 
 sub-sections so the page renders from a single query — no fan-out, single
 `adminKeys.settings()` cache key invalidated by every mutation.
 
+`GET /settings` also carries `boursoNetwork: { proxyConfigured, proxyHost }` for the
+BoursoBank network card. The stored proxy URL itself is never sent to the browser:
+only whether one exists and the host it points at. `PUT /settings/bourso/proxy`
+accepts `{ proxyUrl: string | null }` — `null` or an empty string clears the setting,
+an invalid URL is a 422 — and persists it encrypted in `app_setting` under
+`bourso.proxy-url`, like the AI API key.
+
 ### Key files
 
 Backend:
@@ -46,6 +53,7 @@ Backend:
   `GET /settings`, `PUT /settings/security`, `PUT /settings/sync-schedule` (1 to 4 distinct
   `HH:MM` daily bank sync times in `APP_TIMEZONE`, stored in `app_setting` under
   `scheduler.daily-sync-times` and applied without restart), `PUT /settings/enablebanking`,
+  `PUT /settings/bourso/proxy` (optional BoursoBank HTTP proxy URL, cleared with `null`),
   `PATCH /settings/integrations/{key}?enabled=...`, plus EB keypair management
   `POST /settings/enablebanking/keypair` (idempotent generate) and
   `/keypair/import` (422 on a bad PEM). `GET /settings` reads EB credentials from
@@ -76,6 +84,10 @@ Frontend:
 - `frontend/src/pages/admin/sections/IntegrationsSection.tsx` — five hardcoded keys
   (`enablebanking, boursobank, traderepublic, finary, crypto`) toggled via
   `useToggleIntegration`.
+- `frontend/src/pages/admin/sections/BoursoNetworkSection.tsx` — optional BoursoBank
+  HTTP proxy: URL field checked for an absolute `http://` / `https://` URL with no
+  path, query or fragment before sending, `proxyHost` shown when configured (never the
+  stored URL), Save and Clear buttons.
 - `frontend/src/pages/admin/sections/MembersSection.tsx` — create-user form (name
   + "Create user" button) on top, then the list of family members with avatar,
   display name, login, derived status; per-member actions: create / regenerate
@@ -90,8 +102,8 @@ Frontend:
   slugifier (used by `generateActivationToken`) + member CRUD / token writers.
 - `frontend/src/features/admin/api.ts` — `adminApi` (typed endpoints).
 - `frontend/src/features/admin/hooks.ts` — `useAdminSettings`,
-  `useUpdateSecurity`, `useUpdateEnableBanking`, `useToggleIntegration` (all
-  invalidate `adminKeys.settings()`).
+  `useUpdateSecurity`, `useUpdateEnableBanking`, `useUpdateBoursoProxy`,
+  `useToggleIntegration` (all invalidate `adminKeys.settings()`).
 - `frontend/src/features/auth/guards.tsx` — appended `RequireAdmin`
   (`user.role !== 'ADMIN'` → `/error/403`).
 - `frontend/src/app/routes.tsx` — lazy route
@@ -251,6 +263,9 @@ admin role only).
   unsaved edits across `settings` refetches, pristine forms sync external updates, saves
   reset dirty state only on success, and reloading CORS from env updates origins while
   preserving an unsaved `secureCookies` toggle.
+- `frontend/src/pages/admin/sections/BoursoNetworkSection.test.tsx` — empty vs configured
+  card, `proxyHost` displayed without the stored URL, saving a trimmed `http(s)` URL,
+  clearing with `null`, and the client-side refusal of a non-`http(s)` URL.
 - Other admin sections: `make test-frontend` plus their own Vitest files where present.
 
 ## Links
