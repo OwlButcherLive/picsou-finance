@@ -1,0 +1,1 @@
+- **Optional BoursoBank proxy.** Admins can route the BoursoBank connection through an HTTP proxy from Admin → Integrations, for hosts whose address BoursoBank refuses, and clear it from the same card. The URL is stored encrypted and never shown back: only the configured host.

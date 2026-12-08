@@ -26,6 +26,7 @@ vi.mock('./sections/AiActivitySection', () => ({ AiActivitySection: () => null }
 vi.mock('./sections/TelemetrySection', () => ({ TelemetrySection: () => null }))
 vi.mock('./sections/EnableBankingDebugSection', () => ({ EnableBankingDebugSection: () => null }))
 vi.mock('./sections/SyncScheduleSection', () => ({ SyncScheduleSection: () => null }))
+vi.mock('./sections/BoursoNetworkSection', () => ({ BoursoNetworkSection: () => null }))
 
 const { AdminPage } = await import('./AdminPage')
 
@@ -48,6 +49,7 @@ describe('AdminPage back control', () => {
         ai: {},
         telemetry: {},
         syncSchedule: {},
+        boursoNetwork: { proxyConfigured: false, proxyHost: null },
       },
       isLoading: false,
       isError: false,

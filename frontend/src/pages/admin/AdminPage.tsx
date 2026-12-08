@@ -15,6 +15,7 @@ import { AiActivitySection } from './sections/AiActivitySection'
 import { TelemetrySection } from './sections/TelemetrySection'
 import { EnableBankingDebugSection } from './sections/EnableBankingDebugSection'
 import { SyncScheduleSection } from './sections/SyncScheduleSection'
+import { BoursoNetworkSection } from './sections/BoursoNetworkSection'
 
 type AdminTab = 'members' | 'integrations' | 'ai' | 'system'
 
@@ -99,6 +100,7 @@ export function AdminPage() {
             <div {...tablist.getPanelProps('integrations')} className="space-y-6">
               <EnableBankingSection settings={data.enableBanking} />
               <SyncScheduleSection settings={data.syncSchedule} />
+              {data.boursoNetwork && <BoursoNetworkSection settings={data.boursoNetwork} />}
             </div>
           )}
 

@@ -68,6 +68,7 @@ type MockHandler = (config: InternalAxiosRequestConfig, params: Record<string, s
 // Keys are `METHOD /path`; a `:name` segment matches any value and reaches the handler as
 // params.name. An exact key wins over a pattern, so one id can still override the default.
 const handlers = new Map<string, MockHandler>()
+let demoBoursoProxyHost: string | null = null
 
 function findHandler(k: string): { handler: MockHandler; params: Record<string, string> } | undefined {
   const exact = handlers.get(k)
@@ -1932,8 +1933,25 @@ handlers.set(key('GET', '/admin/settings'), () => ({
   ai: { provider: 'none', model: '', baseUrl: '', apiKeyPresent: false, maxConcurrency: 4 },
   telemetry: { available: false, consent: 'UNSET' },
   syncSchedule: { times: ['08:00'], timezone: 'Europe/Paris' },
+  boursoNetwork: {
+    proxyConfigured: demoBoursoProxyHost !== null,
+    proxyHost: demoBoursoProxyHost,
+  },
 }))
 handlers.set(key('PUT', '/admin/settings/sync-schedule'), () => ({}))
+handlers.set(key('PUT', '/admin/settings/bourso/proxy'), body => {
+  const proxyUrl = (body as { proxyUrl?: string | null } | null)?.proxyUrl
+  if (!proxyUrl) {
+    demoBoursoProxyHost = null
+    return {}
+  }
+  try {
+    demoBoursoProxyHost = new URL(proxyUrl).host
+  } catch {
+    demoBoursoProxyHost = null
+  }
+  return {}
+})
 handlers.set(key('PUT', '/admin/settings/telemetry'), () => ({}))
 // Demo never reports anything, whatever the toggle says.
 handlers.set(key('GET', '/telemetry/config'), () => ({
