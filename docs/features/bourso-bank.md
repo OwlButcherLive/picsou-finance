@@ -174,8 +174,12 @@ to execute. That keeps this sidecar a tenth the size of the Playwright ones.
 4. `POST /connexion/saisie-mot-de-passe` — a *multipart* form with eight fields.
    Anything but a 302 is a failure; the two known French error strings map to
    `INVALID_CREDENTIALS`.
-5. `GET /` — `href="/se-deconnecter"` means signed in, `/securisation` means a
-   second factor.
+5. `GET /`, redirects followed. Ending on `/securisation` (or below it) means a
+   second factor, whatever the page says. Otherwise `href="/se-deconnecter"`
+   means signed in, and a page that only points at `/securisation` still means a
+   second factor. The final URL decides, not the text: the securisation page
+   carries the logout link too, and a signed-in page may link to `/securisation`
+   ([#845](https://github.com/Cloeille/picsou-finance/issues/845)).
 
 #### The second factor is app-push only
 
@@ -191,6 +195,14 @@ error telling the user to switch to app validation — rather than as a
 wrong-password accusation. Only the app path is proven upstream, and a
 half-working OTP path that silently burns login attempts is worse than a clear
 refusal.
+
+> [!NOTE]
+> BoursoBank refuses strong authentication from hosting-provider or VPN addresses.
+> The securisation page then answers “Opération non autorisée” / mentions an
+> anonymisation service and carries no second-factor payload, so the connector
+> reports `UPSTREAM_FORMAT_CHANGED`. This is a network boundary, not a parser bug:
+> the login must egress from a residential connection (a residential proxy in front
+> of the sidecar, or the sidecar running on a residential machine).
 
 ### The virtual keyboard
 
@@ -554,6 +566,20 @@ See [the ADR](../decisions/2026-08-11-boursobank-httpx-sidecar.md).
   `/infos-profil/pedagogie-fraude/…` until the holder ticks the notice on the
   real website. The sidecar reports `FRAUD_ACK_REQUIRED`, never auto-ticks the
   notice, and the frontend tells the user to validate it and retry.
+- **A session parked on `/securisation` is expired, not signed in.** BoursoBank
+  can redirect the home page and the account list of a stored session to its
+  strong-authentication page, which carries the logout link
+  ([#845](https://github.com/Cloeille/picsou-finance/issues/845)). `/accounts`
+  reads a `GET /` that ends there, or an account list that redirects there (on
+  the first read or after an identity switch), as `SESSION_EXPIRED`. When the
+  password is stored, the backend then replays it through `/initiate`; that
+  login usually lands on `/securisation` too, so the connector sends an app push
+  to the member's phone that nobody completes. The backend then gives up,
+  deactivates the session, and the member is asked to reconnect. `/complete`
+  refuses a validation after which `GET /` still ends there
+  (`UPSTREAM_FORMAT_CHANGED`) rather than store a session every sync would read
+  as expired. Never test the page text for `/securisation` to decide this: a
+  signed-in page may link to it.
 - **A multi-identity access is redirected away from the dashboard.** The 302 to
   `/connexion/lister-identites` is not the dashboard and not an expired session;
   see "Several identities on one access". Never follow a business identity's
@@ -570,8 +596,8 @@ See [the ADR](../decisions/2026-08-11-boursobank-httpx-sidecar.md).
 
 ## Verification boundaries
 
-`services/bourso-auth` — 183 tests run inside the built image in CI, including the
-9 movement-parser tests of `test_transactions.py`: pad decoding
+`services/bourso-auth` — the full test suite runs inside the built image in CI, including the
+10 movement tests of `test_transactions.py`: pad decoding
 against the real SVGs (and its refusal on an unknown one), password encoding, the
 dashboard parsed from a real captured page including the third-party filter and
 the loan exclusion, a card that stops parsing failing the sync, reconciliation
@@ -580,7 +606,9 @@ absent/malformed fallbacks, the account and positions found in either section,
 the single-fund contract and each of its refusals, the identity selector (personal
 identity chosen, inflected business markers recognised, a marker inside a
 personal name ignored, business-only and ambiguous selectors refused, a selector that
-comes back after the switch refused, the token kept out of the logs), cookie
+comes back after the switch refused, the token kept out of the logs), a login,
+a validation, a stored session and an account list that end on `/securisation`
+(#845), cookie
 round-tripping with per-cookie domains, pending TTL, the HTTP contract, and the
 history and IBAN read for the current account and every livret kind (LDDS,
 Livret A, LEP, Livret Jeune, PEL, CEL and the house passbook), and the history
